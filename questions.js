@@ -4,15 +4,6 @@ const EXAMS = { '05a': '令和5年秋', '06h': '令和6年春', '06a': '令和6�
 // Full names for the source credit that IPA requires.
 const SOURCES = { '05a': '令和5年度 秋期', '06h': '令和6年度 春期', '06a': '令和6年度 秋期', '07h': '令和7年度 春期', '07a': '令和7年度 秋期' };
 
-const PLAN = [
-  ['1週目（主力）', ['06a2', '05a2', '06h2']],
-  ['2週目（主力）', ['05a3', '05a4', '06a1']],
-  ['3週目（控え・Web）', ['06h3', '06h1', '05a1']],
-  ['4週目（150分通し・4問から2問）', ['07h1', '07h2', '07h3', '07h4']],
-  ['5週目（150分通し・4問から2問）', ['07a1', '07a2', '07a3', '07a4']],
-  ['予備', ['06a3', '06a4', '06h4']],
-];
-
 const QUESTIONS = {
   '05a1': { title: 'Webアプリケーションプログラムの開発', pages: 5, ask: 5, fields: `
 1(1)|s||記号
@@ -351,7 +342,7 @@ const fmtTime = (ms) => {
 function buildReport(id, values, elapsed, limitMin) {
   const q = QUESTIONS[id];
   const out = [`【支援士 科目B】${EXAMS[id.slice(0, 3)]} 問${id[3]}（${q.title}）`,
-    `所要時間 ${fmtTime(elapsed)}（制限${limitMin}分${limitMin === 150 ? '・2問分' : ''}）`, ''];
+    `所要時間 ${fmtTime(elapsed)}（制限${limitMin}分）`, ''];
   for (const f of parseFields(q)) {
     const name = `設問${f.setsumon}${f.sub}${f.label ? ' ' + f.label : ''}`;
     if (f.type === 'g') {
@@ -367,4 +358,4 @@ function buildReport(id, values, elapsed, limitMin) {
   return out.join('\n');
 }
 
-if (typeof module !== 'undefined') module.exports = { EXAMS, SOURCES, PLAN, QUESTIONS, parseFields, countChars, fmtTime, buildReport };
+if (typeof module !== 'undefined') module.exports = { EXAMS, SOURCES, QUESTIONS, parseFields, countChars, fmtTime, buildReport };

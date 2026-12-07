@@ -16,6 +16,16 @@ button:hover { border-color:var(--accent); }
 button.main { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
 :focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
 header { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:8px 14px; background:#fff; border-bottom:1px solid var(--line); }
+[hidden] { display:none !important; }
+#menu { flex:1; min-height:0; overflow:auto; padding:28px 24px 48px; background:#fff; }
+#menu > * { max-width:820px; margin-left:auto; margin-right:auto; }
+#menu h1 { font-size:22px; margin-bottom:4px; }
+#menu h2 { margin-top:28px; font-size:17px; }
+#menu .q { display:flex; gap:14px; align-items:baseline; padding:9px 8px; border-bottom:1px solid var(--line); color:inherit; text-decoration:none; }
+#menu .q:hover { background:#eef4f8; }
+#menu .q b { color:var(--accent); white-space:nowrap; }
+#menu .q small { margin-left:auto; color:var(--sub); font-size:13px; white-space:nowrap; }
+#back { color:var(--accent); white-space:nowrap; }
 header select { flex:1 1 320px; min-width:0; max-width:560px; padding:4px 8px; border:1px solid var(--line); border-radius:4px; background:#fff; }
 .timer { display:flex; align-items:center; gap:8px; margin-left:auto; }
 #clock { font-size:24px; font-weight:700; line-height:1; font-variant-numeric:tabular-nums; min-width:4.6em; text-align:right; }
@@ -60,7 +70,13 @@ summary { cursor:pointer; color:var(--sub); }
 </style>
 </head>
 <body>
-<header>
+<section id="menu" aria-label="年度を選ぶ">
+  <h1>支援士 科目B練習</h1>
+  <p class="lead">年度と問題を選んでください。1問75分です。</p>
+  <div id="list"></div>
+</section>
+<header hidden>
+  <a id="back" href="#">← 年度を選ぶ</a>
   <select id="pick" aria-label="解く問題"></select>
   <div class="timer">
     <span id="clockNote"></span>
@@ -69,7 +85,7 @@ summary { cursor:pointer; color:var(--sub); }
     <button id="resetT">時間を戻す</button>
   </div>
 </header>
-<main>
+<main hidden>
   <section id="left" aria-label="問題">
     <div class="tools">
       <button id="toTop">先頭へ</button><button id="toAsk">設問へ</button>
@@ -99,22 +115,20 @@ const mem = {};
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(PREFIX + k)) ?? mem[k] ?? d; } catch { return mem[k] ?? d; } };
 const save = (k, v) => { mem[k] = v; try { localStorage.setItem(PREFIX + k, JSON.stringify(v)); } catch { /* kept in memory */ } };
 
-let id = load('last', PLAN[0][1][0]);
-if (!QUESTIONS[id]) id = PLAN[0][1][0];
+let id = null;   // null while the year list is showing
+const LIMIT = 75;
 let values = {};
 
-// Timer: past-year full mocks share one 150-minute clock per exam, the rest get 75 minutes each.
-const isMock = () => id.startsWith('07');
-const limitMin = () => (isMock() ? 150 : 75);
-const timerKey = () => 'timer:' + (isMock() ? id.slice(0, 3) : id);
+const timerKey = () => 'timer:' + id;
 const getTimer = () => load(timerKey(), { used: 0, since: 0 });
 const elapsed = () => { const t = getTimer(); return t.used + (t.since ? Date.now() - t.since : 0); };
 function pause() { const t = getTimer(); if (t.since) save(timerKey(), { used: elapsed(), since: 0 }); }
 function tick() {
-  const left = limitMin() * 60000 - elapsed();
+  if (!id) return;
+  const left = LIMIT * 60000 - elapsed();
   $('clock').textContent = (left < 0 ? '−' : '') + fmtTime(left);
   $('clock').classList.toggle('over', left < 0);
-  $('clockNote').textContent = left < 0 ? '時間切れ' : `残り（${limitMin()}分）`;
+  $('clockNote').textContent = left < 0 ? '時間切れ' : `残り（${LIMIT}分）`;
   $('run').textContent = getTimer().since ? '一時停止' : (elapsed() ? '再開' : '開始');
 }
 
@@ -122,15 +136,19 @@ const filled = (qid) => {
   const v = load('ans:' + qid, {});
   return parseFields(QUESTIONS[qid]).filter((f) => (f.type === 'g' ? Object.values(v[f.id] || {}).some(Boolean) : (v[f.id] || '').trim())).length;
 };
+const ofExam = (ex) => Object.keys(QUESTIONS).filter((q) => q.startsWith(ex)).sort();
+const progress = (q) => { const n = filled(q); return n ? `入力 ${n}/${parseFields(QUESTIONS[q]).length}` : ''; };
 function drawPick() {
-  $('pick').replaceChildren(...PLAN.map(([name, ids]) => {
-    const g = document.createElement('optgroup'); g.label = name;
-    ids.forEach((q) => {
-      const n = filled(q);
-      g.append(new Option(`${EXAMS[q.slice(0, 3)]} 問${q[3]}　${QUESTIONS[q].title}${n ? `（入力 ${n}/${parseFields(QUESTIONS[q]).length}）` : ''}`, q, false, q === id));
-    });
-    return g;
+  $('pick').replaceChildren(...ofExam(id.slice(0, 3)).map((q) => {
+    const p = progress(q);
+    return new Option(`${EXAMS[q.slice(0, 3)]} 問${q[3]}　${QUESTIONS[q].title}${p ? `（${p}）` : ''}`, q, false, q === id);
   }));
+}
+function drawMenu() {
+  $('list').replaceChildren(...Object.keys(EXAMS).reverse().flatMap((ex) => [
+    el('h2', { textContent: EXAMS[ex] }),
+    ...ofExam(ex).map((q) => el('a', { className: 'q', href: '#' + q }, el('b', { textContent: '問' + q[3] }), QUESTIONS[q].title, el('small', { textContent: progress(q) }))),
+  ]));
 }
 
 function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
@@ -185,11 +203,19 @@ function drawPages() {
   })));
   $('pages').scrollTop = 0;
 }
-function draw() { drawPick(); drawSheet(); drawPages(); tick(); }
+function route() {
+  if (id) pause();
+  const h = location.hash.slice(1);
+  id = QUESTIONS[h] ? h : null;
+  $('menu').hidden = !!id;
+  document.querySelector('header').hidden = document.querySelector('main').hidden = !id;
+  if (id) { drawPick(); drawSheet(); drawPages(); tick(); } else drawMenu();
+}
+addEventListener('hashchange', route);
 
-$('pick').onchange = (e) => { const k = timerKey(), next = e.target.value; const before = id; id = next; const same = timerKey() === k; id = before; if (!same) pause(); id = next; save('last', id); draw(); };
+$('pick').onchange = (e) => { location.hash = e.target.value; };
 $('run').onclick = () => { const t = getTimer(); if (t.since) pause(); else save(timerKey(), { used: t.used, since: Date.now() }); tick(); };
-$('resetT').onclick = () => { if (confirm(`残り時間を${limitMin()}分に戻しますか？`)) { save(timerKey(), { used: 0, since: 0 }); tick(); } };
+$('resetT').onclick = () => { if (confirm(`残り時間を${LIMIT}分に戻しますか？`)) { save(timerKey(), { used: 0, since: 0 }); tick(); } };
 $('toTop').onclick = () => { $('pages').scrollTop = 0; };
 $('toAsk').onclick = () => { $('pages').scrollTop = $('pages').children[QUESTIONS[id].ask - 1].offsetTop; };
 let zoom = load('zoom', 1);
@@ -203,7 +229,7 @@ $('memo').oninput = (e) => save('memo:' + id, e.target.value);
 $('clear').onclick = () => { if (confirm('この問題の解答とメモを全部消しますか？元に戻せません。')) { save('ans:' + id, {}); save('memo:' + id, ''); drawPick(); drawSheet(); } };
 $('copy').onclick = async () => {
   pause(); tick();
-  const text = buildReport(id, values, elapsed(), limitMin());
+  const text = buildReport(id, values, elapsed(), LIMIT);
   let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; } catch {
     const t = el('textarea', { value: text }); document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove();
@@ -211,7 +237,7 @@ $('copy').onclick = async () => {
   $('msg').textContent = ok ? 'コピーしました。Claudeに貼り付けてください。' : 'コピーできませんでした。';
   drawPick();
 };
-setZoom(zoom); setLeft(load('left', 55)); draw(); setInterval(tick, 500);
+setZoom(zoom); setLeft(load('left', 55)); route(); setInterval(tick, 500);
 </script>
 </body>
 </html>

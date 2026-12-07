@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>支援士 科目B練習</title>
+<style>
+:root { --ink:#1d2733; --sub:#5b6876; --line:#cfd7df; --desk:#e6ebef; --paper:#fff; --accent:#0b5c8a; --over:#b3261e; --left:55%; }
+* { box-sizing:border-box; }
+html, body { height:100%; margin:0; }
+body { display:flex; flex-direction:column; overflow:hidden; font:15px/1.6 "BIZ UDPGothic","Yu Gothic UI",Meiryo,sans-serif; color:var(--ink); background:var(--desk); }
+button, select, input, textarea { font:inherit; color:inherit; }
+button { padding:4px 12px; border:1px solid var(--line); border-radius:4px; background:#fff; cursor:pointer; white-space:nowrap; }
+button:hover { border-color:var(--accent); }
+button.main { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+header { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:8px 14px; background:#fff; border-bottom:1px solid var(--line); }
+header select { flex:1 1 320px; min-width:0; max-width:560px; padding:4px 8px; border:1px solid var(--line); border-radius:4px; background:#fff; }
+.timer { display:flex; align-items:center; gap:8px; margin-left:auto; }
+#clock { font-size:24px; font-weight:700; line-height:1; font-variant-numeric:tabular-nums; min-width:4.6em; text-align:right; }
+#clock.over { color:var(--over); }
+#clockNote { color:var(--sub); font-size:12px; white-space:nowrap; }
+main { flex:1; min-height:0; display:grid; grid-template-columns:var(--left) 8px minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+#left { min-width:0; min-height:0; display:flex; flex-direction:column; }
+.tools { display:flex; gap:6px; align-items:center; padding:6px 12px; border-bottom:1px solid var(--line); background:#f4f7f9; font-size:13px; }
+.tools { flex-wrap:wrap; }
+.tools span { color:var(--sub); margin-left:auto; font-size:12px; }
+.tools button { padding:2px 10px; }
+#pages { flex:1; min-height:0; position:relative; overflow:auto; padding:12px; }
+#pages img { display:block; width:calc(100% * var(--zoom,1)); background:#fff; border:1px solid var(--line); margin-bottom:10px; }
+#bar { cursor:col-resize; background:var(--line); touch-action:none; }
+#bar:hover { background:var(--accent); }
+#right { min-height:0; overflow:auto; background:var(--paper); padding:14px 18px 60px; }
+h1 { font-size:17px; margin:0 0 2px; }
+.lead { margin:0 0 12px; color:var(--sub); font-size:13px; }
+.note { margin:0 0 12px; padding:8px 10px; background:#fff6dd; border:1px solid #e8d39a; font-size:13px; }
+h2 { font-size:15px; margin:20px 0 6px; padding-bottom:3px; border-bottom:2px solid var(--ink); }
+.f { display:grid; grid-template-columns:8.5em minmax(0,1fr); gap:2px 10px; padding:6px 0; }
+.f label { padding-top:4px; line-height:1.4; overflow-wrap:anywhere; }
+.f label small { display:block; color:var(--sub); font-size:12px; }
+.f input, .f textarea, #memo { width:100%; padding:4px 8px; border:1px solid #9aa7b3; border-radius:3px; background:#fff; }
+.f input { max-width:22em; }
+textarea { resize:vertical; field-sizing:content; min-height:3.6em; }
+.cnt { grid-column:2; color:var(--sub); font-size:12px; font-variant-numeric:tabular-nums; }
+.cnt.over { color:var(--over); font-weight:700; }
+.f table { border-collapse:collapse; font-size:14px; }
+.f th, .f td { border:1px solid var(--line); padding:3px 6px; font-weight:400; text-align:left; }
+.f td select { border:0; background:#fff; padding:2px; }
+.end { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:24px; }
+#msg { color:var(--accent); font-weight:700; }
+details { margin-top:20px; }
+summary { cursor:pointer; color:var(--sub); }
+@media (max-width:800px) {
+  main { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) minmax(0,1fr); }
+  #bar { display:none; }
+  .f { grid-template-columns:minmax(0,1fr); }
+  .cnt { grid-column:1; }
+}
+</style>
+</head>
+<body>
+<header>
+  <select id="pick" aria-label="解く問題"></select>
+  <div class="timer">
+    <span id="clockNote"></span>
+    <span id="clock" role="timer"></span>
+    <button id="run" class="main"></button>
+    <button id="resetT">時間を戻す</button>
+  </div>
+</header>
+<main>
+  <section id="left" aria-label="問題">
+    <div class="tools">
+      <button id="toTop">先頭へ</button><button id="toAsk">設問へ</button>
+      <button id="zOut" aria-label="縮小">－</button><button id="zIn" aria-label="拡大">＋</button>
+      <span id="source"></span>
+    </div>
+    <div id="pages" tabindex="0"></div>
+  </section>
+  <div id="bar" role="separator" aria-orientation="vertical" title="左右の幅を変える"></div>
+  <section id="right" aria-label="解答">
+    <h1 id="title"></h1>
+    <p class="lead">入力はこの端末のブラウザに自動で保存されます。</p>
+    <div id="sheet"></div>
+    <details><summary>メモ</summary><textarea id="memo" rows="5" aria-label="メモ"></textarea></details>
+    <div class="end">
+      <button id="copy" class="main">解答をコピー</button>
+      <button id="clear">この問題の解答を消す</button>
+      <span id="msg" role="status"></span>
+    </div>
+  </section>
+</main>
+<script src="questions.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const PREFIX = 'sc-kamokuB:';
+const mem = {};
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(PREFIX + k)) ?? mem[k] ?? d; } catch { return mem[k] ?? d; } };
+const save = (k, v) => { mem[k] = v; try { localStorage.setItem(PREFIX + k, JSON.stringify(v)); } catch { /* kept in memory */ } };
+
+let id = load('last', PLAN[0][1][0]);
+if (!QUESTIONS[id]) id = PLAN[0][1][0];
+let values = {};
+
+// Timer: past-year full mocks share one 150-minute clock per exam, the rest get 75 minutes each.
+const isMock = () => id.startsWith('07');
+const limitMin = () => (isMock() ? 150 : 75);
+const timerKey = () => 'timer:' + (isMock() ? id.slice(0, 3) : id);
+const getTimer = () => load(timerKey(), { used: 0, since: 0 });
+const elapsed = () => { const t = getTimer(); return t.used + (t.since ? Date.now() - t.since : 0); };
+function pause() { const t = getTimer(); if (t.since) save(timerKey(), { used: elapsed(), since: 0 }); }
+function tick() {
+  const left = limitMin() * 60000 - elapsed();
+  $('clock').textContent = (left < 0 ? '−' : '') + fmtTime(left);
+  $('clock').classList.toggle('over', left < 0);
+  $('clockNote').textContent = left < 0 ? '時間切れ' : `残り（${limitMin()}分）`;
+  $('run').textContent = getTimer().since ? '一時停止' : (elapsed() ? '再開' : '開始');
+}
+
+const filled = (qid) => {
+  const v = load('ans:' + qid, {});
+  return parseFields(QUESTIONS[qid]).filter((f) => (f.type === 'g' ? Object.values(v[f.id] || {}).some(Boolean) : (v[f.id] || '').trim())).length;
+};
+function drawPick() {
+  $('pick').replaceChildren(...PLAN.map(([name, ids]) => {
+    const g = document.createElement('optgroup'); g.label = name;
+    ids.forEach((q) => {
+      const n = filled(q);
+      g.append(new Option(`${EXAMS[q.slice(0, 3)]} 問${q[3]}　${QUESTIONS[q].title}${n ? `（入力 ${n}/${parseFields(QUESTIONS[q]).length}）` : ''}`, q, false, q === id));
+    });
+    return g;
+  }));
+}
+
+function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
+function set(fid, v) { values[fid] = v; save('ans:' + id, values); }
+
+function drawSheet() {
+  const q = QUESTIONS[id];
+  values = load('ans:' + id, {});
+  $('title').textContent = `${EXAMS[id.slice(0, 3)]} 問${id[3]}　${q.title}`;
+  $('source').textContent = `出典：${SOURCES[id.slice(0, 3)]} 情報処理安全確保支援士試験 午後 問${id[3]}（余白を切り取って掲載）`;
+  $('memo').value = load('memo:' + id, '');
+  const box = $('sheet'); box.replaceChildren();
+  if (q.note) box.append(el('p', { className: 'note', textContent: q.note }));
+  let last = 0;
+  parseFields(q).forEach((f, i) => {
+    if (f.setsumon !== last) { box.append(el('h2', { textContent: '設問' + f.setsumon })); last = f.setsumon; }
+    const hint = [f.limit ? f.limit + '字以内' : '', f.hint].filter(Boolean).join('・');
+    const label = el('label', { htmlFor: 'f' + i, textContent: [f.sub, f.label].filter(Boolean).join(' ') || '解答' });
+    if (hint) label.append(el('small', { textContent: hint }));
+    const row = el('div', { className: 'f' }, label);
+    if (f.type === 'g') {
+      const tb = el('table', { id: 'f' + i });
+      tb.append(el('tr', {}, el('th'), ...q.grid.cols.map((c) => el('th', { textContent: c }))));
+      q.grid.rows.forEach((r, y) => tb.append(el('tr', {}, el('th', { textContent: r }), ...q.grid.cols.map((c, x) => {
+        const s = el('select', { ariaLabel: `${r} ${c}` }, ...['', '○', '×'].map((o) => new Option(o, o)));
+        s.value = values[f.id]?.[`${y}_${x}`] || '';
+        s.onchange = () => set(f.id, { ...values[f.id], [`${y}_${x}`]: s.value });
+        return el('td', {}, s);
+      }))));
+      row.append(tb);
+    } else {
+      const inp = el(f.type === 't' ? 'textarea' : 'input', { id: 'f' + i, value: values[f.id] || '', autocomplete: 'off', spellcheck: false });
+      row.append(inp);
+      const cnt = el('div', { className: 'cnt' });
+      const show = () => {
+        const n = countChars(inp.value.trim()), over = f.limit && n > f.limit;
+        cnt.textContent = f.limit ? `${n} / ${f.limit}字${over ? `（${n - f.limit}字超過）` : ''}` : `${n}字`;
+        cnt.classList.toggle('over', !!over);
+      };
+      inp.oninput = () => { set(f.id, inp.value); show(); };
+      if (f.type === 't' || f.limit) { show(); row.append(cnt); }
+    }
+    box.append(row);
+  });
+  $('right').scrollTop = 0; $('msg').textContent = '';
+}
+
+function drawPages() {
+  const n = QUESTIONS[id].pages;
+  $('pages').replaceChildren(...Array.from({ length: n }, (_, i) => el('img', {
+    src: `pages/${id}/${String(i + 1).padStart(2, '0')}.webp`, width: 1200, height: 1846, style: 'height:auto', alt: `問題 ${i + 1}ページ目（全${n}ページ）`,
+  })));
+  $('pages').scrollTop = 0;
+}
+function draw() { drawPick(); drawSheet(); drawPages(); tick(); }
+
+$('pick').onchange = (e) => { const k = timerKey(), next = e.target.value; const before = id; id = next; const same = timerKey() === k; id = before; if (!same) pause(); id = next; save('last', id); draw(); };
+$('run').onclick = () => { const t = getTimer(); if (t.since) pause(); else save(timerKey(), { used: t.used, since: Date.now() }); tick(); };
+$('resetT').onclick = () => { if (confirm(`残り時間を${limitMin()}分に戻しますか？`)) { save(timerKey(), { used: 0, since: 0 }); tick(); } };
+$('toTop').onclick = () => { $('pages').scrollTop = 0; };
+$('toAsk').onclick = () => { $('pages').scrollTop = $('pages').children[QUESTIONS[id].ask - 1].offsetTop; };
+let zoom = load('zoom', 1);
+const setZoom = (z) => { zoom = Math.min(2.5, Math.max(0.5, z)); $('pages').style.setProperty('--zoom', zoom); save('zoom', zoom); };
+$('zIn').onclick = () => setZoom(zoom + 0.1);
+$('zOut').onclick = () => setZoom(zoom - 0.1);
+const setLeft = (p) => { p = Math.min(75, Math.max(25, p)); document.documentElement.style.setProperty('--left', p + '%'); save('left', p); };
+$('bar').onpointerdown = (e) => { $('bar').setPointerCapture(e.pointerId); $('bar').onpointermove = (m) => setLeft(m.clientX / innerWidth * 100); };
+$('bar').onpointerup = () => { $('bar').onpointermove = null; };
+$('memo').oninput = (e) => save('memo:' + id, e.target.value);
+$('clear').onclick = () => { if (confirm('この問題の解答とメモを全部消しますか？元に戻せません。')) { save('ans:' + id, {}); save('memo:' + id, ''); drawPick(); drawSheet(); } };
+$('copy').onclick = async () => {
+  pause(); tick();
+  const text = buildReport(id, values, elapsed(), limitMin());
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch {
+    const t = el('textarea', { value: text }); document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove();
+  }
+  $('msg').textContent = ok ? 'コピーしました。Claudeに貼り付けてください。' : 'コピーできませんでした。';
+  drawPick();
+};
+setZoom(zoom); setLeft(load('left', 55)); draw(); setInterval(tick, 500);
+</script>
+</body>
+</html>
